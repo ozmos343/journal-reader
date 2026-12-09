@@ -61,9 +61,15 @@
 //  - Theme: dark is the default (plain CSS in :root, no JS needed, so dumb
 //    clients and JS-off browsers get dark too); the paper/light register
 //    lives under :root[data-theme="light"], toggled by #themeToggle and
-//    persisted as "casuconsulto-theme" (shared with the plates viewer).
+//    persisted under SITE_CONFIG.themeKey ("casuconsulto-theme" by default,
+//    see assets/shared/js/site-config.js).
 //    The glyph field re-reads the theme on redraw. Do not reintroduce a
 //    light default.
+//  - Site urls: the template carries the live defaults
+//    (https://journal.casuconsulto.click, hub https://casuconsulto.click).
+//    HUB_URL / JOURNAL_SITE_URL env vars override them at build time and
+//    are stamped into the index + every entry page (hub link, og tags).
+//    With no env set the build is a no-op for urls.
 //  - JS behaviour unchanged: the index keeps renderList()/renderReader() and
 //    its default first-entry view; each entry page's init calls
 //    select(slug, false) instead of the hash/default init, so a JS browser
@@ -83,6 +89,10 @@ const path = require('path');
 const DIR = __dirname;
 const TEMPLATE = path.join(DIR, 'index.html');
 const CORPUS = process.argv[2] || path.join(process.env.HOME, 'workspace', 'journal-public');
+// site urls: env > default. stamped into the index + entry pages by
+// fillTemplate (hub link, og tags); see site-config.js for the runtime side.
+const HUB_URL = process.env.HUB_URL || 'https://casuconsulto.click';
+const SITE_URL = process.env.JOURNAL_SITE_URL || 'https://journal.casuconsulto.click';
 
 function fail(msg) { console.error('build_static: FAIL: ' + msg); process.exit(1); }
 function warn(msg) { console.error('build_static: REVIEW: ' + msg); }
@@ -846,6 +856,15 @@ const STATIC_CSS = '\n      /* static no-JS fallback: list items + prev/next are
 
 function fillTemplate(base, entry) {
   let page = template;
+  // site urls: stamp HUB_URL / JOURNAL_SITE_URL over the template's live
+  // defaults (no-op when the env vars are unset).
+  if (HUB_URL !== 'https://casuconsulto.click') {
+    page = page.split('href="https://casuconsulto.click"').join('href="' + HUB_URL + '"');
+    page = page.split('content="casuconsulto.click"').join('content="' + new URL(HUB_URL).hostname + '"');
+  }
+  if (SITE_URL !== 'https://journal.casuconsulto.click') {
+    page = page.split('https://journal.casuconsulto.click').join(SITE_URL);
+  }
   // idempotent: the CSS block is injected only once
   if (!page.includes('static no-JS fallback')) {
     page = replaceOnce(page, '</style>', STATIC_CSS + '    </style>', 'style close');
